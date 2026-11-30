@@ -10,7 +10,11 @@ MAX_VIDEOS = 20
 
 def cookie_file() -> str | None:
     """Netscape-format cookies from the host, if present. Checked in
-    order: YOUTUBE_COOKIES env, Render secret files, project root."""
+    order: YOUTUBE_COOKIES_B64 env (paste-safe), YOUTUBE_COOKIES env,
+    Render secret files, project root."""
+    b64 = _b64_cookie_file()
+    if b64:
+        return b64
     for p in (os.getenv("YOUTUBE_COOKIES", ""),
               "/etc/secrets/cookies.txt",
               str(Path(__file__).resolve().parent.parent / "cookies.txt")):
@@ -20,6 +24,33 @@ def cookie_file() -> str | None:
     for p in sorted(root.glob("*cookies*.txt")):
         return str(p)
     return None
+
+
+_b64_cache: str | None = None
+
+
+def _b64_cookie_file() -> str | None:
+    """YOUTUBE_COOKIES_B64 holds the cookies.txt content base64-encoded:
+    one line, no tabs, so pasting into a web form can't corrupt it."""
+    global _b64_cache
+    if _b64_cache:
+        return _b64_cache
+    b64 = os.getenv("YOUTUBE_COOKIES_B64", "").strip()
+    if not b64:
+        return None
+    try:
+        import base64
+        import tempfile
+        data = base64.b64decode(b64)
+        dst = os.path.join(tempfile.gettempdir(), "youbo_cookies_b64.txt")
+        with open(dst, "wb") as f:
+            f.write(data)
+        _b64_cache = dst
+        log.info(f"cookies from YOUTUBE_COOKIES_B64: {dst} ({len(data)} bytes)")
+        return dst
+    except Exception as e:
+        log.warning(f"YOUTUBE_COOKIES_B64 decode failed: {e}")
+        return None
 
 
 def ydl_opts(extra: dict | None = None) -> dict:
