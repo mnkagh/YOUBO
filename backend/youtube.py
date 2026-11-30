@@ -50,23 +50,32 @@ def _writable_cookie_copy() -> str | None:
         dst = os.path.join(tempfile.gettempdir(), "youbo_cookies.txt")
         shutil.copyfile(src, dst)
         _cookie_cache = dst
+        log.info(f"yt-dlp cookie copy: {dst} ({os.path.getsize(dst)} bytes)")
         return dst
     except Exception:
         return src
 
 
-def _http_session():
+def _jar_from(path: str):
     import http.cookiejar
+    jar = http.cookiejar.MozillaCookieJar(path)
+    jar.load(ignore_discard=True, ignore_expires=True)
+    return jar
+
+
+def _http_session():
     import requests
     session = requests.Session()
     cf = cookie_file()
     if cf:
-        jar = http.cookiejar.MozillaCookieJar(cf)
         try:
-            jar.load(ignore_discard=True, ignore_expires=True)
+            jar = _jar_from(cf)
             session.cookies.update(jar)
-        except Exception:
-            log.warning(f"could not load cookies from {cf}")
+            log.info(f"cookies: {cf} ({os.path.getsize(cf)} bytes, {len(jar)} loaded)")
+        except Exception as e:
+            log.warning(f"cookie load failed from {cf}: {e}")
+    else:
+        log.warning("no cookie file found — YouTube will block this server")
     return session
 
 
