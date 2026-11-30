@@ -24,12 +24,35 @@ def cookie_file() -> str | None:
 
 def ydl_opts(extra: dict | None = None) -> dict:
     opts = {"quiet": True}
-    cf = cookie_file()
+    cf = _writable_cookie_copy()
     if cf:
         opts["cookiefile"] = cf
     if extra:
         opts.update(extra)
     return opts
+
+
+_cookie_cache: str | None = None
+
+
+def _writable_cookie_copy() -> str | None:
+    """yt-dlp writes cookies back to its file when done, and Render's
+    /etc/secrets is read-only. Copy to a temp file once per process."""
+    global _cookie_cache
+    if _cookie_cache:
+        return _cookie_cache
+    src = cookie_file()
+    if not src:
+        return None
+    try:
+        import shutil
+        import tempfile
+        dst = os.path.join(tempfile.gettempdir(), "youbo_cookies.txt")
+        shutil.copyfile(src, dst)
+        _cookie_cache = dst
+        return dst
+    except Exception:
+        return src
 
 
 def _http_session():
