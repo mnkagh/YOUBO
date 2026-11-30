@@ -9,13 +9,16 @@ MAX_VIDEOS = 20
 
 
 def cookie_file() -> str | None:
-    """Netscape-format cookies.txt from the host, if present. Checked in
+    """Netscape-format cookies from the host, if present. Checked in
     order: YOUTUBE_COOKIES env, Render secret files, project root."""
     for p in (os.getenv("YOUTUBE_COOKIES", ""),
               "/etc/secrets/cookies.txt",
               str(Path(__file__).resolve().parent.parent / "cookies.txt")):
         if p and os.path.isfile(p):
             return p
+    root = Path(__file__).resolve().parent.parent
+    for p in sorted(root.glob("*cookies*.txt")):
+        return str(p)
     return None
 
 
